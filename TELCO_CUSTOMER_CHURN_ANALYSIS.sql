@@ -80,7 +80,7 @@ SELECT
     SUM(CASE WHEN churn = 'Yes' THEN 1 ELSE 0 END) AS Churned_customers,
     SUM(CASE WHEN churn = 'Yes' THEN 0 ELSE 1 END) AS Stayed_customers,
     ROUND(SUM(CASE WHEN churn = 'Yes' THEN 1.0 ELSE 0 END)* 100.0 / 
-	COUNT(*), 2)  AS Churn_rate_percentage
+	COUNT(*), 2)  AS Churn_percentage
 FROM customer_billing;
 
 -- Explanation:
@@ -102,10 +102,10 @@ SELECT
     COUNT(customer_id) AS total_customers,
     SUM(CASE WHEN churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN churn = 'Yes' THEN 1.0 ELSE 0 END)
-          * 100.0 / COUNT(*), 2) AS churn_rate_percentage
+          * 100.0 / COUNT(*), 2) AS churn_rate_by_total_contract
 FROM customer_billing
 GROUP BY contract
-ORDER BY churn_rate_percentage DESC;
+ORDER BY churn_rate_by_total_contract DESC;
 
 -- Explanation:
 -- Groups billing data by contract type, counts total and churned customers
@@ -141,7 +141,7 @@ SELECT
     COUNT(*) AS Churned_customers,
     ROUND(COUNT(*) * 100.0 /
       (SELECT COUNT(*) FROM customer_billing WHERE churn = 'Yes'), 2)
-       AS Share_of_total_churn_pct
+       AS percentage_of_total_customer_churn
 FROM customer_billing
 WHERE churn = 'Yes'
 GROUP BY contract
@@ -166,11 +166,11 @@ SELECT
     COUNT(cs.customer_id) AS total_customers,
     SUM(CASE WHEN cb.churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN cb.churn = 'Yes' THEN 1.0 ELSE 0 END)* 100.0 / COUNT(*), 2) 
-	AS churn_rate_percentage
+	AS churn_rate_by_internet_services
 FROM customer_billing AS cb JOIN customer_services AS cs
  ON cb.customer_id = cs.customer_id
 GROUP BY cs.internet_service
-ORDER BY churn_rate_percentage DESC;
+ORDER BY churn_rate_by_internet_services DESC;
 
 -- Explanation:
 -- Joins billing and services tables to calculate churn rate for each
@@ -191,10 +191,12 @@ SELECT
     COUNT(customer_id) AS total_customers,
     SUM(CASE WHEN churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN churn = 'Yes' THEN 1.0 ELSE 0 END)
-     * 100.0 / COUNT(*), 2) AS churn_rate_percentage
+     * 100.0 / COUNT(*), 2) AS churn_rate_by_payment_method,
+	ROUND(SUM(CASE WHEN churn = 'Yes' THEN 1.0 ELSE 0 END)
+     * 100.0 /( select count(*) from customer_billing where churn = 'Yes'), 2) AS percentage_of_total_customer_churn
 FROM customer_billing
 GROUP BY payment_method
-ORDER BY churn_rate_percentage DESC;
+ORDER BY churn_rate_by_payment_method DESC;
 
 -- Explanation:
 -- Calculates the churn rate percentage for each payment method.
@@ -215,11 +217,11 @@ SELECT
     COUNT(*) AS Total_customers,
     SUM(CASE WHEN cb.churn = 'Yes' THEN 1 ELSE 0 END) AS Churned_customers,
     ROUND(SUM(CASE WHEN cb.churn = 'Yes' THEN 1.0 ELSE 0 END)
-          * 100.0 / COUNT(*), 2) AS Churn_rate_percentage
+          * 100.0 / COUNT(*), 2) AS Churn_rate_by_partner
 FROM customers AS c JOIN customer_billing AS cb
  ON c.customer_id = cb.customer_id
 GROUP BY c.partner
-ORDER BY Churn_rate_percentage DESC;
+ORDER BY Churn_rate_by_partner DESC;
 
 -- Explanation:
 -- Compares churn rates between customers with partner and without a partner.
@@ -239,7 +241,7 @@ SELECT
     COUNT(c.customer_id) AS Total_customers,
     SUM(CASE WHEN cb.churn = 'Yes' THEN 1 ELSE 0 END) AS Churned_customers,
     ROUND(SUM(CASE WHEN cb.churn = 'Yes' THEN 1.0 ELSE 0 END)
-      * 100.0 / COUNT(c.customer_id), 2) AS Churn_rate_percentage
+      * 100.0 / COUNT(c.customer_id), 2) AS Churn_rate_by_gender
 FROM customers AS c
 JOIN customer_billing AS cb
     ON c.customer_id = cb.customer_id
@@ -267,7 +269,7 @@ SELECT
     COUNT(c.customer_id) AS total_customers,
     SUM(CASE WHEN cb.churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN cb.churn = 'Yes' THEN 1.0 ELSE 0 END)
-      * 100.0 / COUNT(c.customer_id), 2) AS churn_rate_percentage
+      * 100.0 / COUNT(c.customer_id), 2) AS churn_rate_by_tenure_group
 FROM customers AS c JOIN customer_billing AS cb
  ON c.customer_id = cb.customer_id
 GROUP BY tenure_group
@@ -313,6 +315,8 @@ SELECT
     churn,
     COUNT(customer_id) AS Total_customers,
     ROUND(SUM(total_charges), 2) AS Total_revenue,
+	ROUND(SUM(total_charges) * 100 / (select SUM(total_charges) from customer_billing) ,2 ) 
+	as percentage_of_total_revenue,
     ROUND(AVG(total_charges), 2) AS Avg_lifetime_revenue
 FROM customer_billing
 GROUP BY churn;
@@ -335,7 +339,7 @@ SELECT
     cs.internet_service,
     COUNT(cs.customer_id) AS total_customers,
     ROUND(SUM(cb.total_charges), 2) AS total_revenue,
-    ROUND(AVG(cb.total_charges), 2) AS avg_lifetime_revenue
+    ROUND(AVG(cb.total_charges), 2) AS Avg_lifetime_revenue
 FROM customer_billing AS cb JOIN customer_services AS cs
     ON cs.customer_id = cb.customer_id
 GROUP BY cs.internet_service
@@ -359,7 +363,7 @@ ORDER BY total_revenue DESC;
 SELECT
     churn,
     COUNT(monthly_charges) AS total_customers,
-    ROUND(AVG(monthly_charges), 2) AS avg_monthly_charges
+    ROUND(AVG(monthly_charges), 2) AS Avg_monthly_charges
 FROM customer_billing
 GROUP BY churn;
 
@@ -386,10 +390,10 @@ SELECT
     COUNT(customer_id) AS total_customers,
     SUM(CASE WHEN churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN churn = 'Yes' THEN 1.0 ELSE 0 END)
-     * 100.0 / COUNT(customer_id), 2) AS churn_rate_percentage
+     * 100.0 / COUNT(customer_id), 2) AS churn_rate_monthly_charge_bracket
 FROM customer_billing
 GROUP BY monthly_charge_bracket
-ORDER BY churn_rate_percentage DESC;
+ORDER BY churn_rate_monthly_charge_bracket DESC;
 
 -- Explanation:
 -- Segments customers into three monthly-charge brackets (Low < 30,
@@ -411,12 +415,12 @@ SELECT
     ROUND(AVG(cb.monthly_charges), 2) AS avg_monthly_charges,
     ROUND(SUM(cb.total_charges), 2) AS total_revenue,
     ROUND(SUM(CASE WHEN cb.churn = 'Yes' THEN 1.0 ELSE 0 END)
-      * 100.0 / COUNT(cb.customer_id), 2) AS churn_rate_percentage
+      * 100.0 / COUNT(cb.customer_id), 2) AS churn_rate_by_contract_internet_service
 FROM customer_billing AS cb
 JOIN customer_services AS cs
     ON cb.customer_id = cs.customer_id
 GROUP BY cb.contract, cs.internet_service
-ORDER BY churn_rate_percentage DESC, total_revenue DESC;
+ORDER BY churn_rate_by_contract_internet_service DESC, total_revenue DESC;
 
 -- Explanation:
 -- Groups customers by contract type AND internet service to find specific
@@ -486,10 +490,10 @@ SELECT
     ROUND(AVG(total_charges), 2) AS avg_total_charges,
     SUM(CASE WHEN churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN churn = 'Yes' THEN 1.0 ELSE 0 END) * 100.0 
-	/ COUNT(*), 2) AS churn_rate_percentage
+	/ COUNT(*), 2) AS churn_rate_by_risk_category
 FROM risk_classification
 GROUP BY risk_category
-ORDER BY churn_rate_percentage DESC;
+ORDER BY churn_rate_by_risk_category DESC;
 
 -- Explanation:
 -- A CASE statement assigns each customer to a risk bucket using contract,
@@ -525,7 +529,7 @@ SELECT
     COUNT(sc.customer_id) AS total_customers,
     SUM(CASE WHEN cb.churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,
     ROUND(SUM(CASE WHEN cb.churn = 'Yes' THEN 1.0 ELSE 0 END)
-          * 100.0 / COUNT(sc.customer_id), 2) AS churn_rate_percentage
+          * 100.0 / COUNT(sc.customer_id), 2) AS churn_rate_by_service_count
 FROM subscriptions_count AS sc
 JOIN customer_billing AS cb
     ON sc.customer_id = cb.customer_id
